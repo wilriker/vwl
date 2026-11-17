@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Show the default GNOME keyring's password dialog in the current session."""
+
+import argparse
+import signal
+import subprocess
+import sys
+
+from gi.repository import Gio, GLib
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--restart",
+        action="store_true",
+        help="restart a stuck keyring daemon first; close Chromium before using this",
+    )
+    args = parser.parse_args()
+    subprocess.run(
+        [
+            "dbus-update-activation-environment", "--systemd",
+            "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP",
+        ],
+        check=True,
+    )
+    subprocess.run(
+        [
+            "systemctl", "--user", "restart" if args.restart else "start",
+            "gnome-keyring-daemon.service",
+        ],
+        check=True,
+    )
+
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    service = "org.freedesktop.secrets"
+    root = "/org/freedesktop/secrets"
+
+    def call(path, interface, method, signature, values):
+        return bus.call_sync(
+            service, path, interface, method, GLib.Variant(signature, values),
+            None, Gio.DBusCallFlags.NONE, 5000, None,
+        ).unpack()
+
+    (collection,) = call(root, "org.freedesktop.Secret.Service", "ReadAlias", "(s)", ("default",))
+    if collection == "/":
+        raise RuntimeError("No default keyring exists; create one with a keyring manager first.")
+    _, prompt = call(root, "org.freedesktop.Secret.Service", "Unlock", "(ao)", ([collection],))
+    if prompt == "/":
+        print("The keyring is already unlocked.")
+        return 0
+
+    loop = GLib.MainLoop()
+    completed = False
+
+    def done(connection, sender, path, interface, name, params, data):
+        nonlocal completed
+        completed = True
+        loop.quit()
+
+    # Keep this D-Bus connection alive until the dialog finishes. A one-shot
+    # busctl Unlock call drops its prompt when the command disconnects.
+    subscription = bus.signal_subscribe(
+        service, "org.freedesktop.Secret.Prompt", "Completed", prompt, None,
+        Gio.DBusSignalFlags.NONE, done, None,
+    )
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, lambda: (loop.quit(), False)[1])
+    try:
+        call(prompt, "org.freedesktop.Secret.Prompt", "Prompt", "(s)", ("",))
+        print("Enter your keyring password in the dialog. Press Ctrl+C to cancel.", flush=True)
+        loop.run()
+    finally:
+        if not completed:
+            call(prompt, "org.freedesktop.Secret.Prompt", "Dismiss", "()", ())
+        bus.signal_unsubscribe(subscription)
+    (locked,) = call(
+        collection, "org.freedesktop.DBus.Properties", "Get", "(ss)",
+        ("org.freedesktop.Secret.Collection", "Locked"),
+    )
+    print("The keyring is still locked." if locked else "The keyring is unlocked.")
+    return 1 if locked else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (GLib.Error, OSError, RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"vwl-keyring-unlock: {error}", file=sys.stderr)
+        sys.exit(1)
