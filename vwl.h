@@ -442,6 +442,7 @@ void resize(Client *c, struct wlr_box geo, int interact);
 void togglefloating(const Arg *arg);
 void setworkspace(Client *c, Workspace *ws);
 void spawn(const Arg *arg);
+void setclientdisplay(void);
 void spawn_on_workspace(const Arg *arg);
 void togglefullscreen(const Arg *arg);
 void urgent(struct wl_listener *listener, void *data);

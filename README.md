@@ -3,7 +3,7 @@
 wlroots-based Wayland compositor with virtual outputs and physical cursor continuity.
 Originally forked from dwl.
 
-`LOC: 8126 total, 1270 vwl.c`
+`LOC: 8143 total, 1284 vwl.c`
 
 ## Features
 
@@ -44,12 +44,14 @@ make
 ```
 
 Run `make check` to test floating sizes, child dialogs, fullscreen, focus/tab order, workspace moves, display reconnects,
-keep-awake requests, and captured cursor pixels with separate headless
+keep-awake requests, app display addresses, and captured cursor pixels with separate headless
 compositors and Wayland test apps. The tests use
 temporary sockets and do not change your running desktop. They also require
 the `wayland-client` development files. The capture test uses software rendering
 by default; `VWL_TEST_RENDERER=gles2 ./tests/capture-test` checks the GPU renderer
 when a render device is available.
+With XWayland installed, `VWL_TEST_X11_CONNECT=1 make check` also requires the
+launched test apps to connect to the compositor's X server and receive a reply.
 
 ## Source layout
 
@@ -75,6 +77,11 @@ process helpers used by the integration tests.
 ```sh
 ./vwl
 ```
+
+`vwl` gives its XWayland display address (`DISPLAY`) to child apps and startup
+scripts, while keeping it unset in its own process. Otherwise, NVIDIA's Vulkan
+driver can try to connect to that X server while `vwl` adds a graphics card,
+blocking the same thread that must start the server.
 
 ## IPC
 

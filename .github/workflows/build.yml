@@ -91,4 +91,4 @@ jobs:
         if: matrix.xwayland == '1'
         run: |
           pacman -S --noconfirm --needed xorg-xwayland
-          make check
+          VWL_TEST_X11_CONNECT=1 make check

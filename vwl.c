@@ -852,6 +852,7 @@ run(const char *startup_cmd)
 			dup2(piperw[0], STDIN_FILENO);
 			close(piperw[0]);
 			close(piperw[1]);
+			setclientdisplay();
 			execl("/bin/sh", "/bin/sh", "-c", startup_cmd, NULL);
 			die("startup: execl:");
 		}
@@ -1221,7 +1222,10 @@ setup(void)
 
 	/* Make sure XWayland clients don't connect to the parent X server,
 	 * e.g when running in the x11 backend or the wayland backend and the
-	 * compositor has Xwayland support */
+	 * compositor has Xwayland support.
+	 * Keep DISPLAY unset in vwl itself. NVIDIA's Vulkan driver can open it
+	 * while wlroots adds a GPU or recreates a renderer. Connecting to our
+	 * own lazy XWayland server would block the loop that starts it. */
 	unsetenv("DISPLAY");
 #ifdef XWAYLAND
 	/*
@@ -1231,12 +1235,25 @@ setup(void)
 	if ((xwayland = wlr_xwayland_create(dpy, compositor, 1))) {
 		wl_signal_add(&xwayland->events.ready, &xwayland_ready);
 		wl_signal_add(&xwayland->events.new_surface, &new_xwayland_surface);
-
-		setenv("DISPLAY", xwayland->display_name, 1);
 	} else {
 		fprintf(stderr, "failed to setup XWayland X server, continuing without it\n");
 	}
 #endif
+}
+
+void
+setclientdisplay(void)
+{
+	/* Call only in a child after fork, before executing an app or script. */
+#ifdef XWAYLAND
+	if (xwayland) {
+		if (setenv("DISPLAY", xwayland->display_name, 1) < 0)
+			die("vwl: failed to export XWayland display:");
+		return;
+	}
+#endif
+	if (unsetenv("DISPLAY") < 0)
+		die("vwl: failed to clear X11 display:");
 }
 
 void
@@ -1271,6 +1288,7 @@ spawn_argv(const char *const argv[])
 	if ((pid = fork()) == 0) {
 		dup2(STDERR_FILENO, STDOUT_FILENO);
 		setsid();
+		setclientdisplay();
 		execvp(((char **)argv)[0], (char **)argv);
 		die("vwl: execvp %s failed:", ((char **)argv)[0]);
 	}

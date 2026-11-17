@@ -23,6 +23,7 @@ FORMAT_SRCS += tests/floating.c tests/dialogs.c tests/output-rules.c tests/hit.c
 FORMAT_SRCS += tests/workspaces.c tests/idle-inhibit.c tests/cursor.c tests/capture.c tests/capture-client.c tests/capture-result.h
 MODULES = workspace output cursor layout debug
 FORMAT_SRCS += $(MODULES:=.c) tests/compositor.h tests/layout.c tests/output-destroy.c
+FORMAT_SRCS += tests/display-env.c
 VWL_OBJS = $(MODULES:=.o) physical.o capture.o vwl.o plumbing.o util.o ipc.o share.o spawnrules.o tabhdr.o ext-foreign-toplevel-list-v1-protocol.o \
 	ext-image-capture-source-v1-protocol.o vwl-vout-image-capture-source-unstable-v1-protocol.o
 
@@ -62,7 +63,7 @@ vwlctl: vwlctl.o util.o
 vwlctl.o: vwlctl.c ipc.h util.h
 	$(CC) $(CPPFLAGS) $(TOOLCFLAGS) -o $@ -c $<
 
-check: tests/layout-test tests/floating-test tests/dialogs-test tests/output-rules-test tests/output-destroy-test tests/hit-test tests/physical-test tests/fullscreen-test tests/workspaces-test tests/idle-inhibit-test tests/capture-test tests/cursor-test
+check: tests/layout-test tests/floating-test tests/dialogs-test tests/output-rules-test tests/output-destroy-test tests/hit-test tests/physical-test tests/fullscreen-test tests/workspaces-test tests/idle-inhibit-test tests/capture-test tests/cursor-test tests/display-env-test
 	./tests/layout-test
 	./tests/floating-test
 	./tests/dialogs-test
@@ -75,6 +76,11 @@ check: tests/layout-test tests/floating-test tests/dialogs-test tests/output-rul
 	./tests/cursor-test
 	./tests/physical-test
 	./tests/hit-test
+	./tests/display-env-test
+
+tests/display-env-test: tests/display-env.o $(VWL_OBJS)
+	$(CC) tests/display-env.o $(filter-out vwl.o,$(VWL_OBJS)) $(LDFLAGS) $(LDLIBS) -o $@
+tests/display-env.o: tests/display-env.c tests/compositor.h vwl.o
 
 tests/layout.o tests/floating.o tests/dialogs.o tests/output-destroy.o tests/fullscreen.o tests/workspaces.o tests/idle-inhibit.o tests/capture.o tests/cursor.o: tests/compositor.h
 
@@ -187,7 +193,7 @@ update-loc:
 
 clean:
 	rm -f vwl vwlctl *.o *-protocol.h *-protocol.c
-	rm -f tests/layout-test tests/floating-test tests/dialogs-test tests/output-rules-test tests/output-destroy-test tests/fullscreen-test tests/workspaces-test tests/idle-inhibit-test tests/capture-test tests/cursor-test tests/physical-test tests/hit-test tests/*.o tests/*-protocol.h tests/*-protocol.c
+	rm -f tests/layout-test tests/floating-test tests/dialogs-test tests/output-rules-test tests/output-destroy-test tests/fullscreen-test tests/workspaces-test tests/idle-inhibit-test tests/capture-test tests/cursor-test tests/physical-test tests/hit-test tests/display-env-test tests/*.o tests/*-protocol.h tests/*-protocol.c
 
 dist: clean
 	mkdir -p vwl-$(VERSION)

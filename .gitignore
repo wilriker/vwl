@@ -13,6 +13,7 @@ vwlctl
 /tests/hit-test
 /tests/physical-test
 /tests/cursor-test
+/tests/display-env-test
 *.o
 *.log
 *-protocol.c

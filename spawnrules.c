@@ -274,6 +274,7 @@ spawn_argv(const char *const argv[], const char *token)
 	if ((pid = fork()) == 0) {
 		dup2(STDERR_FILENO, STDOUT_FILENO);
 		setsid();
+		setclientdisplay();
 		setactivationenv(token);
 		execvp(((char **)argv)[0], (char **)argv);
 		die("vwl: execvp %s failed:", ((char **)argv)[0]);
@@ -291,6 +292,7 @@ spawn_command(const char *command, const char *token)
 	if ((pid = fork()) == 0) {
 		dup2(STDERR_FILENO, STDOUT_FILENO);
 		setsid();
+		setclientdisplay();
 		setactivationenv(token);
 		execl("/bin/sh", "/bin/sh", "-c", command, NULL);
 		die("vwl: execl /bin/sh -c failed:");
